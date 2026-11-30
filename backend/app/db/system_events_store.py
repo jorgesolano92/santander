@@ -31,6 +31,14 @@ _SOURCE_LABELS = {
 }
 
 
+def _display_actor_username(username: Optional[str]) -> str:
+    """Nombre visible en historial/actividad (credencial técnica ≠ etiqueta UI)."""
+    user = (username or "").strip()
+    if user.lower() == "ceroideas":
+        return "Invia Sistemas"
+    return user
+
+
 def human_actor_label(
     actor_principal: Optional[str],
     actor_username: Optional[str],
@@ -38,7 +46,7 @@ def human_actor_label(
 ) -> str:
     """Texto legible para usuarios no técnicos: quién realizó la acción."""
     ap = (actor_principal or "system").strip().lower()
-    user = (actor_username or "").strip()
+    user = _display_actor_username(actor_username)
     if ap == "panel":
         return f"Consola · {user}" if user else "Consola web"
     if ap == "tablet":

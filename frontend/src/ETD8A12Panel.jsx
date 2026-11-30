@@ -265,11 +265,22 @@ function buildHistoricoQueryParams({
   return params;
 }
 
+/** Nombre visible de usuario (ceroideas → Invia Sistemas en UI). */
+function displayActorUsername(user) {
+  const u = String(user || "").trim();
+  if (!u) return "";
+  if (/^ceroideas$/i.test(u)) return "Invia Sistemas";
+  return u;
+}
+
 /** Quién realizó la acción, en lenguaje claro (consola / tablet / automático). */
 function formatActorLabel(e) {
-  if (e?.actor_label) return e.actor_label;
+  let label = e?.actor_label ? String(e.actor_label) : "";
+  if (label) {
+    return label.replace(/\bceroideas\b/gi, "Invia Sistemas");
+  }
   const ap = String(e?.actor_principal || "system").toLowerCase();
-  const user = String(e?.actor_username || "").trim();
+  const user = displayActorUsername(e?.actor_username);
   if (ap === "panel") return user ? `Consola · ${user}` : "Consola web";
   if (ap === "tablet") return user ? `Tablet · ${user}` : "Tablet";
   const src = String(e?.source || "system").toLowerCase();
@@ -290,12 +301,28 @@ function formatEventBoardLabel(e) {
   return board > 0 ? `Placa ${board}` : "General";
 }
 
-/** Actividad: modos, warnings y fallos — no LED/OUT sueltos. */
+/** Actividad: modos, avisos y aperturas — sin ruido de LED/relés/conexión. */
 function isPriorityActivity(e) {
+  const msg = String(e?.msg || e?.message || "");
+  // Ruido explícito (aunque venga como WARN).
+  if (
+    /led\b|rel[eé]|OUT\d+\b|IN\d+\b.*(ON|OFF)|override liberado|pulso finalizado|conectado a|desconectad|reconect|modbus.*timeout|seguimiento radar|radar (ON|OFF)/i.test(
+      msg,
+    )
+  ) {
+    return false;
+  }
+  const et = String(e?.event_type || "").toLowerCase();
+  if (
+    et === "mode_change" ||
+    et === "mode_changed" ||
+    et === "panel_activity"
+  ) {
+    return true;
+  }
   const t = String(e?.type || e?.severity || "").toUpperCase();
   if (t === "WARN" || t === "ERR" || t === "ERROR") return true;
-  const msg = String(e?.msg || e?.message || "");
-  return /modo ejecutado|regla ejecutada|modo en cola|cambio de modo|horario_|llamada tablet|bloqueado por|en cola|pulsaci[oó]n .*rechazada|orquestador OK pero|no se pudo cerrar|apertura remota/i.test(
+  return /modo ejecutado|regla ejecutada|modo en cola|cambio de modo|horario_|llamada tablet|bloqueado por|en cola|pulsaci[oó]n .*rechazada|orquestador OK pero|no se pudo cerrar|apertura remota|forzad/i.test(
     msg,
   );
 }
@@ -4226,7 +4253,10 @@ export default function ETD8A12Panel() {
                           marginBottom: 4,
                         }}
                       >
-                        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                        {/* order: entradas izq, salidas der (Javier) */}
+                        <div
+                          style={{ flex: "1 1 220px", minWidth: 0, order: 2 }}
+                        >
                           <div
                             style={{
                               fontSize: 11,
@@ -4315,7 +4345,9 @@ export default function ETD8A12Panel() {
                             </strong>
                           </div>
                         </div>
-                        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                        <div
+                          style={{ flex: "1 1 220px", minWidth: 0, order: 1 }}
+                        >
                           <div
                             style={{
                               display: "flex",
