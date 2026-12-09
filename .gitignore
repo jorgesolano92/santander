@@ -36,6 +36,8 @@ backend/data/*.db-journal
 # Config por sucursal (no sobrescribir en git pull / updates)
 backend/data/panel_rules.json
 backend/data/zaguan_device_target.json
+backend/data/build_info.json
+backend/data/_update_backup/
 !backend/data/*.example.json
 coce-api/data/*.db
 coce-api/data/*.db-journal

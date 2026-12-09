@@ -1,0 +1,16 @@
+---
+description: Subir versión de software del panel en cada cambio funcional desplegable
+alwaysApply: true
+---
+
+# Version bump (panel PC)
+
+Cada vez que se implemente un **cambio funcional** que deba llegar a Oficinas/Maqueta (bugfix, reglas, panel, tablet API, deploy bats):
+
+1. **Subir** `app_version` en `backend/app/core/config.py` (semver: patch = fix, minor = feature).
+2. Alinear `frontend/package.json` → `"version"` con el mismo semver.
+3. No hace falta tocar `build_info.json` a mano: lo escribe `deploy/windows/3_actualizar.bat` tras el pull.
+4. La UI del panel muestra la versión vía `GET /api/health` (`label` = `vX.Y.Z · gitsha`).
+5. En el mensaje de commit, mencionar la versión (ej. `v0.2.0`).
+
+No bumpear por typos de docs, comentarios o reglas Cursor-only.

@@ -44,7 +44,10 @@ _COCE_STATUS_MIN_INTERVAL_S = 0.3
 
 def _build_status_payload() -> dict[str, Any]:
     """Misma forma que GET /api/panel/status (estado en RAM, sin releer Modbus)."""
+    from app.core.build_info import get_build_info
+
     cfg_map = pms.get_boards_config_map()
+    build = get_build_info()
     return {
         "boards": {
             str(bid): {
@@ -67,6 +70,12 @@ def _build_status_payload() -> dict[str, Any]:
         "current_mode": current_mode,
         "active_toggle_rules": sorted(active_toggle_rules),
         "pending_manual_enclavamiento_mode": pending_manual_enclavamiento_mode,
+        "software": {
+            "version": build["version"],
+            "git_sha": build.get("git_sha"),
+            "updated_at": build.get("updated_at"),
+            "label": build["label"],
+        },
         "timestamp": datetime.now().isoformat(),
     }
 
@@ -283,9 +292,11 @@ def _filter_blocked_for_winhose_exterior(
     return blocked_active_codes
 
 
-def _notify_zaguan_winkhaus_edge(rule: dict, *, key_closed: bool) -> None:
+def _notify_zaguan_winkhaus_edge(
+    rule: dict, *, key_closed: bool, rule_key: Optional[str] = None
+) -> None:
     """Sincroniza ventana 15 s exterior con flanco de llave Winkhaus (panel)."""
-    if not _rule_winkhaus_key(rule):
+    if not _rule_winkhaus_key(rule, rule_key):
         return
     lock_outs = _lock_toggle_outputs(rule)
     if not lock_outs:
@@ -407,9 +418,18 @@ def _is_toggle_enclavamiento_rule(rule_key: str, rule: Optional[dict] = None) ->
     return True
 
 
-def _rule_winkhaus_key(rule: Optional[dict]) -> bool:
-    """Llave Winkhaus: sigue el nivel del IN (OFF→ON echa, ON→OFF retrae), no alterna."""
-    return bool((rule or {}).get("winkhaus_key"))
+def _rule_winkhaus_key(rule: Optional[dict], rule_key: Optional[str] = None) -> bool:
+    """
+    Llave Winkhaus: OFF→ON echa bulones; ON→OFF solo ventana 15 s (no retrae OUT1/OUT2).
+
+    Si el JSON local aún no tiene `winkhaus_key`, las reglas `cierres_mecanicos_*`
+    se tratan como Winkhaus (compat. Oficinas con reglas antiguas).
+    """
+    r = rule or {}
+    if "winkhaus_key" in r:
+        return bool(r.get("winkhaus_key"))
+    rid = (rule_key or "").strip().lower()
+    return rid.startswith("cierres_mecanicos_")
 
 
 def _clear_zaguan_pending_lock_restore(out_codes: List[str]) -> None:
@@ -2396,8 +2416,8 @@ def _apply_toggle_enclavamiento_on(
     lock_outs = _lock_toggle_outputs(rule)
     if lock_outs:
         _clear_zaguan_pending_lock_restore(lock_outs)
-    if _rule_winkhaus_key(rule):
-        _notify_zaguan_winkhaus_edge(rule, key_closed=True)
+    if _rule_winkhaus_key(rule, rule_key):
+        _notify_zaguan_winkhaus_edge(rule, key_closed=True, rule_key=rule_key)
     rt = rules_runtime.setdefault(
         rule_key,
         {
@@ -2422,7 +2442,7 @@ def _apply_toggle_enclavamiento_on(
         "OK",
         (
             f"Llave Winkhaus ON (echa bulones): {rule_key}"
-            if _rule_winkhaus_key(rule)
+            if _rule_winkhaus_key(rule, rule_key)
             else f"Actuación interruptor ON: {rule_key}"
         ),
         1,
@@ -2481,8 +2501,8 @@ def _apply_toggle_enclavamiento_off(
     lock_outs = _lock_toggle_outputs(rule)
     if lock_outs:
         _clear_zaguan_pending_lock_restore(lock_outs)
-    if _rule_winkhaus_key(rule):
-        _notify_zaguan_winkhaus_edge(rule, key_closed=False)
+    if _rule_winkhaus_key(rule, rule_key):
+        _notify_zaguan_winkhaus_edge(rule, key_closed=False, rule_key=rule_key)
     rt = rules_runtime.setdefault(
         rule_key,
         {
@@ -2499,7 +2519,7 @@ def _apply_toggle_enclavamiento_off(
         "OK",
         (
             f"Llave Winkhaus OFF (panel): {rule_key}"
-            if _rule_winkhaus_key(rule)
+            if _rule_winkhaus_key(rule, rule_key)
             else f"Actuación interruptor OFF: {rule_key}"
         ),
         1,
@@ -2575,7 +2595,7 @@ def _evaluate_toggle_enclavamiento_rule(
     falling_edge = (not trigger_active) and was_active
     runtime["last_trigger_active"] = trigger_active
 
-    if _rule_winkhaus_key(rule):
+    if _rule_winkhaus_key(rule, rule_key):
         if rising_edge:
             if blocked_active_codes:
                 _clear_trigger_input_override(trigger_code)
@@ -2611,7 +2631,7 @@ def _evaluate_toggle_enclavamiento_rule(
             )
         if falling_edge:
             # Desactivar llave: ventana 15 s para exterior; bulones siguen echados.
-            _notify_zaguan_winkhaus_edge(rule, key_closed=False)
+            _notify_zaguan_winkhaus_edge(rule, key_closed=False, rule_key=rule_key)
             add_event(
                 "OK",
                 f"Llave Winkhaus OFF: ventana exterior 15 s ({rule_key})",

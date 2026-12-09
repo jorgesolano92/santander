@@ -83,6 +83,18 @@ if exist "%BACKUP%\zaguan_device_target.json" (
 ) else (
   echo    ^(sin backup de zaguan_device_target.json^)
 )
+
+echo == Compat. llave Winkhaus ^(IN3 no apaga OUT1/OUT2^)
+"%VENV_PY%" "%BACKEND%\scripts\merge_winkhaus_flags.py"
+if errorlevel 1 (
+  echo AVISO: no se pudo fusionar winkhaus_key — revisa panel_rules.json
+)
+
+echo == Stamp de version del puesto
+"%VENV_PY%" "%BACKEND%\scripts\write_build_stamp.py"
+if errorlevel 1 (
+  echo AVISO: no se pudo escribir build_info.json
+)
 echo.
 
 echo.
@@ -111,6 +123,7 @@ echo ========================================
 echo  Reinicia el panel para cargar el codigo nuevo:
 echo    1^) Cierra la ventana de 2_arrancar.bat si esta abierta
 echo    2^) Ejecuta deploy\windows\2_arrancar.bat
+echo  La version queda visible arriba a la derecha del panel ^(vX.Y.Z · gitsha^).
 echo.
 set /p RESTART=Arrancar el panel ahora? [S/N]: 
 if /i "%RESTART%"=="S" (

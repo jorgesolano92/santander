@@ -11,6 +11,7 @@ import CallRoutingPanel from "./components/callRouting/CallRoutingPanel";
 import DevicesAffiliatedPanel from "./components/DevicesAffiliatedPanel";
 import { CoceMessageNotifications } from "./components/CoceMessageNotifications";
 import { SoftwareUpdateBanner } from "./components/SoftwareUpdateBanner";
+import { PanelSoftwareVersion } from "./components/PanelSoftwareVersion";
 import {
   DEFAULT_MODE_COLORS,
   normalizeRuleColor,
@@ -3904,10 +3905,13 @@ export default function ETD8A12Panel() {
         primaryColor={activeTemplateColors.primary}
         primaryDarkColor={activeTemplateColors.primaryDark}
         rightSlot={
-          <CoceMessageNotifications
-            apiFetch={apiFetch}
-            wsEvent={coceMessageWsEvent}
-          />
+          <>
+            <PanelSoftwareVersion apiFetch={apiFetch} />
+            <CoceMessageNotifications
+              apiFetch={apiFetch}
+              wsEvent={coceMessageWsEvent}
+            />
+          </>
         }
       />
       <SoftwareUpdateBanner apiFetch={apiFetch} />

@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(**_SETTINGS_CFG)
 
     app_name: str = "Control de Accesos — Santander"
-    app_version: str = "0.1.0"
+    # Semver del puesto: subir en cada cambio funcional desplegable (ver .cursor/rules/version-bump.mdc).
+    app_version: str = "0.2.0"
     debug: bool = False
 
     # API (prefijo de todos los routers salvo zaguán, que usa rutas fijas /api/zaguan/...)
